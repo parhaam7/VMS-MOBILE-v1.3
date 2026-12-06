@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<network-security-config>
+    <!-- Corporate Dide Negar Zagros streaming gateway (HTTPS HLS/fMP4/JPEG + RTSP over TCP :8554) -->
+    <!-- If bundling a private enterprise root CA PEM, place it at res/raw/didenegar_ca.pem and add <certificates src="@raw/didenegar_ca" /> -->
+    <domain-config cleartextTrafficPermitted="false">
+        <domain includeSubdomains="true">prod.didenegar.local</domain>
+        <domain includeSubdomains="true">didenegar.local</domain>
+        <trust-anchors>
+            <certificates src="user" />
+            <certificates src="system" />
+        </trust-anchors>
+    </domain-config>
+</network-security-config>

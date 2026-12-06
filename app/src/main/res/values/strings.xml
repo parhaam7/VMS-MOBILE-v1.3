@@ -1,0 +1,20 @@
+<resources>
+    <string name="app_name">VMS Mobile</string>
+    <string name="login_welcome">Welcome Back!</string>
+    <string name="login_subtitle">Enterprise Video Management System</string>
+    <string name="login_cta">Login to account</string>
+    <string name="login_username_label">Username</string>
+    <string name="login_password_label">Password</string>
+    <string name="login_captcha_label">Security verification</string>
+    <string name="nav_live">Live</string>
+    <string name="nav_playback">Playback</string>
+    <string name="nav_ai">AI</string>
+    <string name="cd_open_menu">Open navigation drawer</string>
+    <string name="cd_layout_dimensions">Change grid layout dimensions</string>
+    <string name="cd_select_layout">Select live layout</string>
+    <string name="cd_ai_alerts">Open AI alerts</string>
+    <string name="cd_more_options">More options</string>
+    <string name="cd_back">Go back</string>
+    <string name="cd_refresh_captcha">Refresh verification code</string>
+    <string name="cd_toggle_password">Toggle password visibility</string>
+</resources>
