@@ -1,0 +1,110 @@
+name: Build Installable Android APK
+
+on:
+  push:
+    branches: [ main, master ]
+  pull_request:
+    branches: [ main, master ]
+  workflow_dispatch:
+    inputs:
+      build_variant:
+        description: "APK variant to build"
+        required: true
+        default: "debug"
+        type: choice
+        options:
+          - debug
+          - release
+
+permissions:
+  contents: read
+
+jobs:
+  build-apk:
+    name: Build VMS Mobile APK
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Accept Android SDK licenses
+        run: |
+          if [ -n "${ANDROID_HOME:-}" ] && [ -x "${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager" ]; then
+            yes | "${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null 2>&1 || true
+          fi
+
+      - name: Prepare signing keystore
+        env:
+          BUILD_VARIANT: ${{ inputs.build_variant || 'debug' }}
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+        run: |
+          if [ -f debug.keystore.base64 ]; then
+            base64 --decode debug.keystore.base64 > debug.keystore
+          elif [ ! -f debug.keystore ]; then
+            keytool -genkeypair -v \
+              -keystore debug.keystore \
+              -storepass android \
+              -alias androiddebugkey \
+              -keypass android \
+              -keyalg RSA -keysize 2048 -validity 10000 \
+              -dname "CN=VMS Mobile,O=DideNegar,C=US"
+          fi
+
+          if [ "$BUILD_VARIANT" = "release" ] && [ -n "$KEYSTORE_BASE64" ]; then
+            echo "$KEYSTORE_BASE64" | base64 --decode > my-upload-key.jks
+          fi
+
+      - name: Make Gradle wrapper executable
+        run: chmod +x ./gradlew
+
+      - name: Build installable APK
+        env:
+          BUILD_VARIANT: ${{ inputs.build_variant || 'debug' }}
+          KEYSTORE_PATH: ${{ github.workspace }}/my-upload-key.jks
+          STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          if [ "$BUILD_VARIANT" = "release" ] && [ -f my-upload-key.jks ] && [ -n "$STORE_PASSWORD" ] && [ -n "$KEY_PASSWORD" ]; then
+            ./gradlew :app:assembleRelease --no-daemon --stacktrace
+            APK_SRC="app/build/outputs/apk/release/app-release.apk"
+            APK_OUT="VMS-Mobile-release.apk"
+          else
+            ./gradlew :app:assembleDebug --no-daemon --stacktrace
+            APK_SRC="app/build/outputs/apk/debug/app-debug.apk"
+            APK_OUT="VMS-Mobile-debug.apk"
+          fi
+
+          mkdir -p dist-apk
+          cp "$APK_SRC" "dist-apk/$APK_OUT"
+          echo "APK_FILE=dist-apk/$APK_OUT" >> "$GITHUB_ENV"
+          echo "APK_NAME=$APK_OUT" >> "$GITHUB_ENV"
+
+          APK_SIZE=$(du -h "dist-apk/$APK_OUT" | cut -f1)
+          APK_SHA256=$(sha256sum "dist-apk/$APK_OUT" | awk '{print $1}')
+          {
+            echo "## VMS Mobile Installable APK Ready"
+            echo ""
+            echo "- **File:** \`$APK_OUT\`"
+            echo "- **Size:** $APK_SIZE"
+            echo "- **SHA-256:** \`$APK_SHA256\`"
+            echo ""
+            echo "Download the **VMS-Mobile-APK** artifact below, unzip it on your Android device, and tap the \`.apk\` file to install."
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload installable APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: VMS-Mobile-APK
+          path: ${{ env.APK_FILE }}
+          if-no-files-found: error
+          retention-days: 30
