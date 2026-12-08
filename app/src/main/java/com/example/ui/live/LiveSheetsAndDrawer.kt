@@ -141,9 +141,9 @@ fun LiveNavigationDrawer(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    BrandShieldBadge(size = 40.dp)
+                    BrandShieldBadge(size = 44.dp)
                     Column(modifier = Modifier.weight(1f)) {
-                        Text("VMS Mobile", style = MaterialTheme.typography.titleLarge, color = VmsColors.InkPrimary)
+                        Text("Dide Negar VMS", style = MaterialTheme.typography.titleLarge, color = VmsColors.InkPrimary)
                         Text("Operator · $loggedInUser", style = VmsMonoStyle.copy(fontSize = 11.sp), color = VmsColors.InkSecondary)
                     }
                     IconButton(onClick = onDismiss) {

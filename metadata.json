@@ -1,5 +1,5 @@
 {
-  "name": "VMS Mobile",
+  "name": "Dide Negar VMS",
   "description": "Enterprise Video Management System for Android with live Zagros Media3 RTSP/HLS streaming, PTZ Studio, multi-camera playback, and real-time AI telemetry reports.",
   "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]

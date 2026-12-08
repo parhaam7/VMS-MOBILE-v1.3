@@ -16,6 +16,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -65,12 +66,14 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.R
 import com.example.data.AiEngineId
 import com.example.data.AppTab
 import com.example.ui.theme.VmsColors
@@ -408,23 +411,25 @@ fun ShutterFlashOverlay(flashNonce: Int) {
 
 @Composable
 fun BrandShieldBadge(modifier: Modifier = Modifier, size: Dp = 56.dp) {
-    Box(
-        modifier = modifier
-            .size(size)
-            .clip(RoundedCornerShape(18.dp))
-            .background(
-                Brush.linearGradient(
-                    colors = listOf(Color(0xFFFF5462), VmsColors.BrandCrimson, VmsColors.BrandCrimsonDeep)
-                )
-            )
-            .border(1.dp, Color.White.copy(alpha = 0.25f), RoundedCornerShape(18.dp)),
-        contentAlignment = Alignment.Center
+    val cornerRadius = (size.value * 0.28f).dp
+    Surface(
+        modifier = modifier.size(size),
+        shape = RoundedCornerShape(cornerRadius),
+        color = Color.White,
+        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.85f)),
+        shadowElevation = 8.dp
     ) {
-        Icon(
-            imageVector = Icons.Filled.Shield,
-            contentDescription = "VMS Mobile emblem",
-            tint = Color.White,
-            modifier = Modifier.size(size * 0.54f)
-        )
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(size * 0.12f),
+            contentAlignment = Alignment.Center
+        ) {
+            Image(
+                painter = painterResource(id = R.drawable.ic_dide_negar_logo),
+                contentDescription = "Dide Negar VMS logo",
+                modifier = Modifier.fillMaxSize()
+            )
+        }
     }
 }

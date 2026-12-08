@@ -194,17 +194,22 @@ class LiveAndAuthViewModel : ViewModel() {
 
     private fun syncZagrosGatewayStatus() {
         viewModelScope.launch {
-            val onlineUuids = ZagrosNetworkClient.fetchOnlineStreamIds() ?: return@launch
-            _live.update { state ->
-                val updated = state.cameras.map { cam ->
-                    if (!cam.isLiveStream) cam
-                    else {
-                        val isOnline = listOfNotNull(cam.mainStreamId, cam.subStreamId, cam.mobStreamId)
-                            .any { it in onlineUuids }
-                        cam.copy(online = isOnline)
+            while (_auth.value.isAuthenticated) {
+                val onlineUuids = ZagrosNetworkClient.fetchOnlineStreamIds()
+                if (onlineUuids != null) {
+                    _live.update { state ->
+                        val updated = state.cameras.map { cam ->
+                            if (!cam.isLiveStream) cam
+                            else {
+                                val isOnline = listOfNotNull(cam.mainStreamId, cam.subStreamId, cam.mobStreamId)
+                                    .any { it in onlineUuids }
+                                cam.copy(online = isOnline)
+                            }
+                        }
+                        state.copy(cameras = updated, gatewaySynced = true)
                     }
                 }
-                state.copy(cameras = updated, gatewaySynced = true)
+                delay(15_000L)
             }
         }
     }

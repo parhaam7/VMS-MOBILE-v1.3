@@ -19,12 +19,9 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -58,7 +55,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -69,6 +68,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -78,6 +79,9 @@ import androidx.compose.ui.unit.sp
 import com.example.R
 import com.example.data.StreamQuality
 import com.example.data.ZagrosCameraRegistry
+import com.example.network.DecoderBudgetScheduler
+import com.example.network.StreamBackend
+import com.example.network.ZagrosNetworkMonitor
 import com.example.ui.components.GlassCircleButton
 import com.example.ui.components.GlassPill
 import com.example.ui.components.PulsingLiveDot
@@ -117,8 +121,30 @@ fun LiveScreen(
     onOpenPtz: () -> Unit,
     onNavigateToPlayback: () -> Unit,
     onSignOut: () -> Unit,
-    onChromeVisibilityChanged: (Boolean) -> Unit
+    onGlobalNavVisibleChanged: (Boolean) -> Unit
 ) {
+    val context = LocalContext.current
+    val hostView = LocalView.current
+
+    // Keep display awake during Live monitoring and restore prior state on exit (Handoff Section 4 & 6)
+    DisposableEffect(hostView) {
+        val prevKeepScreenOn = hostView.keepScreenOn
+        hostView.keepScreenOn = true
+        onDispose {
+            hostView.keepScreenOn = prevKeepScreenOn
+        }
+    }
+
+    // Monitor Wi-Fi / LAN changes for staggered recovery
+    val networkMonitor = remember(context) { ZagrosNetworkMonitor(context) }
+    val networkGeneration by networkMonitor.networkGeneration.collectAsState()
+    DisposableEffect(networkMonitor) {
+        networkMonitor.start()
+        onDispose { networkMonitor.stop() }
+    }
+
+    val budgetVersion by DecoderBudgetScheduler.budgetVersion.collectAsState()
+
     var drawerOpen by remember { mutableStateOf(false) }
     var activeSheet by remember { mutableStateOf<LiveSheetType?>(null) }
     var layoutMenuOpen by remember { mutableStateOf(false) }
@@ -126,15 +152,18 @@ fun LiveScreen(
     var chromeVisible by remember { mutableStateOf(true) }
     var interactionNonce by remember { mutableStateOf(0) }
 
-    val anyOverlayOpen = drawerOpen || activeSheet != null || layoutMenuOpen || overflowMenuOpen
+    val anyPopupOpen = drawerOpen || activeSheet != null || layoutMenuOpen || overflowMenuOpen
+    val isSoloMode = state.soloSlotIndex != null
 
-    LaunchedEffect(chromeVisible, anyOverlayOpen) {
-        onChromeVisibilityChanged(chromeVisible || anyOverlayOpen)
+    // Bugs 1 & 5: Hide bottom Live|Playback|AI footer nav whenever any popup/sheet/drawer OR Solo fullscreen is active!
+    LaunchedEffect(chromeVisible, anyPopupOpen, isSoloMode) {
+        val allowFooter = !anyPopupOpen && !isSoloMode && chromeVisible
+        onGlobalNavVisibleChanged(allowFooter)
     }
 
-    // 5-second Cinema Auto-Hide timer when idle on Live wall
-    LaunchedEffect(interactionNonce, anyOverlayOpen, state.soloSlotIndex) {
-        if (!anyOverlayOpen && chromeVisible) {
+    // Cinema Auto-Hide timer when idle on Live wall
+    LaunchedEffect(interactionNonce, anyPopupOpen, state.soloSlotIndex) {
+        if (!anyPopupOpen && chromeVisible) {
             delay(5_500L)
             chromeVisible = false
         }
@@ -166,33 +195,35 @@ fun LiveScreen(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(VmsColors.BgCanvas)
+            .background(Color.Black)
     ) {
-        // Main edge-to-edge video canvas
+        // Main full-screen video canvas
         Box(
             modifier = Modifier
                 .fillMaxSize()
                 .scale(canvasScale)
-                .padding(
-                    start = if (isLandscape) 4.dp else 8.dp,
-                    end = if (isLandscape) 4.dp else 8.dp,
-                    top = if (isLandscape) 4.dp else 6.dp,
-                    bottom = if (isLandscape) 4.dp else 6.dp
-                )
         ) {
             val soloIdx = state.soloSlotIndex
             if (soloIdx != null) {
                 val slot = state.slots.getOrNull(soloIdx)
                 val cam = state.cameras.find { it.id == slot?.cameraId }
                 if (slot != null) {
+                    val soloChromeShowing = chromeVisible || anyPopupOpen
                     LiveCameraTile(
                         slot = slot,
                         camera = cam,
                         isSelected = true,
                         isSolo = true,
                         isStreamActive = true,
+                        backend = StreamBackend.MEDIA3_HW,
+                        staggerDelayMs = 0L,
+                        networkGeneration = networkGeneration,
+                        activeGridLiveCount = 1,
                         showLabels = state.showLabels,
-                        compactCornerRadius = if (isLandscape) 12.dp else 20.dp,
+                        // Bug 3: Place bandwidth indicator & protocol badge cleanly below top header row
+                        topOverlayInset = if (soloChromeShowing) 62.dp else 14.dp,
+                        // Bugs 5 & 7: Reserve bottom space for Solo control panel so label & Motion sit cleanly ABOVE buttons
+                        bottomOverlayInset = if (soloChromeShowing) 76.dp else 12.dp,
                         motionClockSec = state.motionClockSec,
                         bandwidthHistory = state.bandwidthSeries[slot.index].orEmpty(),
                         onTap = {
@@ -208,13 +239,32 @@ fun LiveScreen(
                     )
                 }
             } else {
-                // Adaptive orientation-aware video wall grid
+                // Compute hardware vs LibVLC software assignments & 300ms startup stagger for visible live tiles
+                val visibleLivePairs = remember(state.slots, state.cameras) {
+                    state.slots.mapNotNull { slot ->
+                        val cam = state.cameras.find { it.id == slot.cameraId }
+                        if (cam != null && cam.isLiveStream) slot.index to cam else null
+                    }
+                }
+                val backendAssignments = remember(visibleLivePairs, state.selectedSlotIndex, budgetVersion) {
+                    DecoderBudgetScheduler.assignGridBackends(visibleLivePairs, state.selectedSlotIndex)
+                }
+                val staggerByCameraId = remember(visibleLivePairs) {
+                    visibleLivePairs.mapIndexed { orderIdx, (_, cam) ->
+                        cam.id to DecoderBudgetScheduler.staggerDelayMs(orderIdx)
+                    }.toMap()
+                }
+
                 AdaptiveVideoWallGrid(
                     formation = formation,
                     isLandscape = isLandscape,
                     slots = state.slots,
                     cameras = state.cameras,
                     selectedSlotIndex = state.selectedSlotIndex,
+                    backendAssignments = backendAssignments,
+                    staggerByCameraId = staggerByCameraId,
+                    networkGeneration = networkGeneration,
+                    activeGridLiveCount = visibleLivePairs.size,
                     showLabels = state.showLabels,
                     motionClockSec = state.motionClockSec,
                     bandwidthSeries = state.bandwidthSeries,
@@ -233,32 +283,32 @@ fun LiveScreen(
                     },
                     modifier = Modifier
                         .fillMaxSize()
-                        .let { m ->
-                            if (isLandscape) m
-                            else m.statusBarsPadding().padding(top = 56.dp, bottom = 78.dp)
-                        }
+                        .padding(
+                            top = if (isLandscape) 2.dp else 56.dp,
+                            bottom = if (isLandscape) 2.dp else 72.dp,
+                            start = 2.dp,
+                            end = 2.dp
+                        )
                 )
             }
         }
 
-        // Floating Split Top Header
+        // Floating Split Top Header (Immersive full-screen: clean 8dp top margin, no system status bar collision)
         AnimatedVisibility(
-            visible = chromeVisible || anyOverlayOpen,
+            visible = chromeVisible || anyPopupOpen,
             enter = fadeIn(tween(180)),
             exit = fadeOut(tween(220)),
             modifier = Modifier
                 .align(Alignment.TopCenter)
                 .fillMaxWidth()
-                .statusBarsPadding()
-                .padding(horizontal = 10.dp, vertical = 8.dp)
+                .padding(horizontal = 8.dp, vertical = 6.dp)
         ) {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    // Left group: Menu + Grid Dimension + Layout Selector
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -394,7 +444,6 @@ fun LiveScreen(
                         }
                     }
 
-                    // Right group: AI Alerts + Overflow menu
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(2.dp)
@@ -502,15 +551,14 @@ fun LiveScreen(
             }
         }
 
-        // Solo Fullscreen Floating Control Toolbar
+        // Bug 5: Solo Fullscreen Floating Control Panel REPLACES the bottom Live|Playback|AI footer!
         AnimatedVisibility(
-            visible = state.soloSlotIndex != null && (chromeVisible || anyOverlayOpen),
+            visible = state.soloSlotIndex != null && (chromeVisible || anyPopupOpen) && activeSheet == null && !drawerOpen,
             enter = fadeIn(tween(180)),
             exit = fadeOut(tween(180)),
             modifier = Modifier
                 .align(Alignment.BottomCenter)
-                .navigationBarsPadding()
-                .padding(bottom = if (isLandscape) 14.dp else 76.dp, start = 12.dp, end = if (isLandscape) 66.dp else 12.dp)
+                .padding(bottom = 14.dp, start = 12.dp, end = 12.dp)
         ) {
             val soloIdx = state.soloSlotIndex
             val soloSlot = soloIdx?.let { state.slots.getOrNull(it) }
@@ -520,12 +568,12 @@ fun LiveScreen(
                     shape = CircleShape,
                     color = VmsColors.BgGlassStrong,
                     border = BorderStroke(0.75.dp, VmsColors.BorderRim),
-                    shadowElevation = 12.dp
+                    shadowElevation = 14.dp
                 ) {
                     Row(
                         modifier = Modifier
                             .horizontalScroll(rememberScrollState())
-                            .padding(horizontal = 8.dp, vertical = 6.dp),
+                            .padding(horizontal = 8.dp, vertical = 7.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
@@ -630,6 +678,10 @@ private fun AdaptiveVideoWallGrid(
     slots: List<com.example.data.LiveSlot>,
     cameras: List<com.example.data.Camera>,
     selectedSlotIndex: Int,
+    backendAssignments: Map<String, StreamBackend>,
+    staggerByCameraId: Map<String, Long>,
+    networkGeneration: Int,
+    activeGridLiveCount: Int,
     showLabels: Boolean,
     motionClockSec: Float,
     bandwidthSeries: Map<Int, List<Float>>,
@@ -641,8 +693,7 @@ private fun AdaptiveVideoWallGrid(
     val cols = if (isLandscape) formation.landscapeCols else formation.portraitCols
     val rows = if (isLandscape) formation.landscapeRows else formation.portraitRows
     val cells = if (isLandscape) formation.landscapeCells else formation.portraitCells
-    val gap = if (isLandscape) 4.dp else 6.dp
-    val cornerRadius = if (isLandscape) 10.dp else 18.dp
+    val gap = 2.dp
 
     BoxWithConstraints(modifier = modifier) {
         val cellW = (maxWidth - gap * (cols - 1)) / cols
@@ -662,8 +713,13 @@ private fun AdaptiveVideoWallGrid(
                 isSelected = idx == selectedSlotIndex,
                 isSolo = false,
                 isStreamActive = true,
+                backend = cam?.let { backendAssignments[it.id] } ?: StreamBackend.MEDIA3_HW,
+                staggerDelayMs = cam?.let { staggerByCameraId[it.id] } ?: 0L,
+                networkGeneration = networkGeneration,
+                activeGridLiveCount = activeGridLiveCount,
                 showLabels = showLabels,
-                compactCornerRadius = cornerRadius,
+                topOverlayInset = 6.dp,
+                bottomOverlayInset = 0.dp,
                 motionClockSec = motionClockSec,
                 bandwidthHistory = bandwidthSeries[slot.index].orEmpty(),
                 onTap = { onSlotTap(idx) },

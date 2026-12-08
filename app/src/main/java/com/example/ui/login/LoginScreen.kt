@@ -185,16 +185,16 @@ private fun LoginBrandColumn(
         modifier = modifier,
         horizontalAlignment = if (centered) Alignment.CenterHorizontally else Alignment.Start
     ) {
-        BrandShieldBadge(size = 62.dp)
+        BrandShieldBadge(size = 74.dp)
         Spacer(Modifier.height(18.dp))
         Text(
-            text = stringResource(R.string.login_welcome),
-            style = MaterialTheme.typography.displaySmall,
+            text = stringResource(R.string.app_name),
+            style = MaterialTheme.typography.displaySmall.copy(fontWeight = FontWeight.Bold),
             color = VmsColors.InkPrimary
         )
         Spacer(Modifier.height(6.dp))
         Text(
-            text = "Dide Negar VMS Mobile · Secure Console",
+            text = stringResource(R.string.login_subtitle),
             style = MaterialTheme.typography.bodyMedium,
             color = VmsColors.InkSecondary
         )

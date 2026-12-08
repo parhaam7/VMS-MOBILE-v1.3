@@ -1,39 +1,29 @@
 <?xml version="1.0" encoding="utf-8"?>
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:aapt="http://schemas.android.com/aapt"
     android:width="108dp"
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <!-- Security Shield Emblem inside 66dp safe zone (21..87) -->
-    <path android:pathData="M54,23 L77,31.5 C77,48.5 70.5,64.8 54,79.5 C37.5,64.8 31,48.5 31,31.5 Z">
-        <aapt:attr name="android:fillColor">
-            <gradient
-                android:startX="34"
-                android:startY="23"
-                android:endX="74"
-                android:endY="79"
-                android:type="linear">
-                <item android:color="#FF5462" android:offset="0.0" />
-                <item android:color="#EF3A47" android:offset="0.55" />
-                <item android:color="#B81E2B" android:offset="1.0" />
-            </gradient>
-        </aapt:attr>
-    </path>
-    <!-- Inner subtle dark shield core -->
-    <path
-        android:pathData="M54,28.5 L72,35.2 C72,48.8 66.8,61.8 54,73.5 C41.2,61.8 36,48.8 36,35.2 Z"
-        android:fillColor="#1A0A0C"
-        android:fillAlpha="0.34" />
-    <!-- Precision optical camera eye / lens aperture -->
-    <path
-        android:pathData="M40.5,50 C44,44.2 48.8,41.5 54,41.5 C59.2,41.5 64,44.2 67.5,50 C64,55.8 59.2,58.5 54,58.5 C48.8,58.5 44,55.8 40.5,50 Z"
-        android:fillColor="#FFFFFF" />
-    <path
-        android:pathData="M54,50m-5.2,0a5.2,5.2 0,1 1,10.4 0a5.2,5.2 0,1 1,-10.4 0"
-        android:fillColor="#141418" />
-    <!-- Live emerald sensor dot -->
-    <path
-        android:pathData="M54,50m-2.1,0a2.1,2.1 0,1 1,4.2 0a2.1,2.1 0,1 1,-4.2 0"
-        android:fillColor="#34D399" />
+    <!-- Dide Negar Logo centered inside 66dp adaptive safe zone -->
+    <group
+        android:translateX="15.4"
+        android:translateY="16.0"
+        android:scaleX="0.76"
+        android:scaleY="0.76">
+        <!-- Cyan Circle (#1CA9E0) -->
+        <path
+            android:fillColor="#1CA9E0"
+            android:pathData="M 52.5,11.0 A 39.0,39.0 0 1,1 52.49,11.0 Z" />
+        <!-- Crisp Thin White Separation Gap (#FFFFFF) -->
+        <path
+            android:fillColor="#00000000"
+            android:pathData="M 11.5,17.5 L 38.5,17.5 A 32.5,32.5 0 0,1 38.5,82.5 L 11.5,82.5 A 16.5,16.5 0 0,1 28.0,66.0 L 37.5,66.0 A 16.0,16.0 0 0,0 37.5,34.0 L 28.0,34.0 A 16.5,16.5 0 0,1 11.5,17.5 Z"
+            android:strokeWidth="4.6"
+            android:strokeColor="#FFFFFF"
+            android:strokeLineJoin="round" />
+        <!-- Royal Navy 'D' Mark (#24328A) -->
+        <path
+            android:fillColor="#24328A"
+            android:pathData="M 11.5,17.5 L 38.5,17.5 A 32.5,32.5 0 0,1 38.5,82.5 L 11.5,82.5 A 16.5,16.5 0 0,1 28.0,66.0 L 37.5,66.0 A 16.0,16.0 0 0,0 37.5,34.0 L 28.0,34.0 A 16.5,16.5 0 0,1 11.5,17.5 Z" />
+    </group>
 </vector>

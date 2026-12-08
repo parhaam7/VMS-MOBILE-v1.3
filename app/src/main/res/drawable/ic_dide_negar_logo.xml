@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="100dp"
+    android:height="100dp"
+    android:viewportWidth="100"
+    android:viewportHeight="100">
+    <!-- Dide Negar Cyan Circle (#1CA9E0) -->
+    <path
+        android:fillColor="#1CA9E0"
+        android:pathData="M 52.5,11.0 A 39.0,39.0 0 1,1 52.49,11.0 Z" />
+    <!-- Crisp Thin White Separation Gap (#FFFFFF) -->
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M 11.5,17.5 L 38.5,17.5 A 32.5,32.5 0 0,1 38.5,82.5 L 11.5,82.5 A 16.5,16.5 0 0,1 28.0,66.0 L 37.5,66.0 A 16.0,16.0 0 0,0 37.5,34.0 L 28.0,34.0 A 16.5,16.5 0 0,1 11.5,17.5 Z"
+        android:strokeWidth="4.6"
+        android:strokeColor="#FFFFFF"
+        android:strokeLineJoin="round" />
+    <!-- Dide Negar Royal Navy 'D' Mark (#24328A) -->
+    <path
+        android:fillColor="#24328A"
+        android:pathData="M 11.5,17.5 L 38.5,17.5 A 32.5,32.5 0 0,1 38.5,82.5 L 11.5,82.5 A 16.5,16.5 0 0,1 28.0,66.0 L 37.5,66.0 A 16.0,16.0 0 0,0 37.5,34.0 L 28.0,34.0 A 16.5,16.5 0 0,1 11.5,17.5 Z" />
+</vector>

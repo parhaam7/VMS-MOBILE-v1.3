@@ -1,7 +1,9 @@
 package com.example
 
 import android.graphics.Color as AndroidColor
+import android.os.Build
 import android.os.Bundle
+import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.BackHandler
@@ -16,7 +18,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -26,6 +27,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.data.AppTab
 import com.example.ui.components.FloatingBottomCapsuleDock
@@ -50,11 +54,41 @@ class MainActivity : ComponentActivity() {
             statusBarStyle = SystemBarStyle.dark(AndroidColor.TRANSPARENT),
             navigationBarStyle = SystemBarStyle.dark(AndroidColor.TRANSPARENT)
         )
+        WindowCompat.setDecorFitsSystemWindows(window, false)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            window.attributes = window.attributes.apply {
+                layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
+            }
+        } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            window.attributes = window.attributes.apply {
+                layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+            }
+        }
+        applyImmersiveFullscreen()
+
         setContent {
             VmsMobileTheme {
                 VmsMobileApp()
             }
         }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        applyImmersiveFullscreen()
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus) {
+            applyImmersiveFullscreen()
+        }
+    }
+
+    private fun applyImmersiveFullscreen() {
+        val controller = WindowCompat.getInsetsController(window, window.decorView)
+        controller.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+        controller.hide(WindowInsetsCompat.Type.systemBars())
     }
 }
 
@@ -83,12 +117,12 @@ fun VmsMobileApp(
     }
 
     var activeTab by remember { mutableStateOf(AppTab.LIVE) }
-    var chromeVisible by remember { mutableStateOf(true) }
+    var globalNavAllowed by remember { mutableStateOf(true) }
 
     // Return to Live tab on system back from Playback or AI root
     BackHandler(enabled = activeTab != AppTab.LIVE && !liveState.ptzOpen) {
         activeTab = AppTab.LIVE
-        chromeVisible = true
+        globalNavAllowed = true
     }
 
     BoxWithConstraints(
@@ -142,10 +176,10 @@ fun VmsMobileApp(
                     onOpenPtz = { liveAuthVm.openPtzStudio() },
                     onNavigateToPlayback = {
                         activeTab = AppTab.PLAYBACK
-                        chromeVisible = true
+                        globalNavAllowed = true
                     },
                     onSignOut = liveAuthVm::signOut,
-                    onChromeVisibilityChanged = { chromeVisible = it }
+                    onGlobalNavVisibleChanged = { globalNavAllowed = it }
                 )
 
                 AppTab.PLAYBACK -> PlaybackScreen(
@@ -167,7 +201,7 @@ fun VmsMobileApp(
                     onSetSpeed = playbackVm::setSpeed,
                     onToggleMotionOverlay = playbackVm::toggleMotionOverlay,
                     onExportClip = playbackVm::exportClip,
-                    onChromeVisibilityChanged = { chromeVisible = it }
+                    onGlobalNavVisibleChanged = { globalNavAllowed = it }
                 )
 
                 AppTab.AI -> {
@@ -188,18 +222,20 @@ fun VmsMobileApp(
                         onJumpToLiveCamera = { camId ->
                             liveAuthVm.jumpToCameraOnLive(camId)
                             activeTab = AppTab.LIVE
-                            chromeVisible = true
+                            globalNavAllowed = false
                         }
                     )
                 }
             }
 
-            // Adaptive Floating Navigation Chrome (Portrait Bottom Capsule / Landscape Right Vertical Rail)
-            val showNav = activeTab == AppTab.AI || chromeVisible
+            // Adaptive Floating Navigation Chrome:
+            // Hidden automatically whenever a pop-up/sheet/drawer/Solo Fullscreen is active!
+            val showNav = (activeTab == AppTab.AI && aiState.detailSelection == null) ||
+                (activeTab != AppTab.AI && globalNavAllowed)
             AnimatedVisibility(
                 visible = showNav,
                 enter = fadeIn(tween(180)),
-                exit = fadeOut(tween(220)),
+                exit = fadeOut(tween(160)),
                 modifier = Modifier.align(if (isLandscape) Alignment.CenterEnd else Alignment.BottomCenter)
             ) {
                 if (isLandscape) {
@@ -207,7 +243,7 @@ fun VmsMobileApp(
                         activeTab = activeTab,
                         onSelectTab = {
                             activeTab = it
-                            chromeVisible = true
+                            globalNavAllowed = true
                         }
                     )
                 } else {
@@ -215,7 +251,7 @@ fun VmsMobileApp(
                         activeTab = activeTab,
                         onSelectTab = {
                             activeTab = it
-                            chromeVisible = true
+                            globalNavAllowed = true
                         }
                     )
                 }
@@ -229,7 +265,6 @@ fun VmsMobileApp(
             message = activeToast,
             modifier = Modifier
                 .align(Alignment.TopCenter)
-                .statusBarsPadding()
                 .padding(top = 64.dp, start = 16.dp, end = 16.dp)
         )
     }

@@ -17,11 +17,50 @@ enum class StreamQuality(val code: String, val label: String, val bitrateFactor:
 
 enum class LiveTransportProtocol(val badge: String, val detailLabel: String) {
     RTSP("RTSP", "LIVE · RTSP"),
+    RTSP_SW("RTSP·SW", "LIVE · SW"),
     HLS("HLS", "LIVE · HLS"),
     MP4("MP4", "LIVE · MP4"),
     SNAPSHOT("SNAP", "SNAPSHOT"),
     CONNECTING("SYNC", "CONNECTING"),
     OFFLINE("OFF", "OFFLINE")
+}
+
+enum class StreamFailureClass {
+    NONE,
+    DNS_UNREACHABLE,
+    DECODER_RESOURCE,
+    NETWORK_TRANSPORT,
+    SOURCE_UNAVAILABLE,
+    STALL_TIMEOUT,
+    TLS_ERROR
+}
+
+data class StreamTelemetry(
+    val cameraId: String = "",
+    val sessionId: Long = 0L,
+    val profile: StreamQuality = StreamQuality.SUB,
+    val protocol: LiveTransportProtocol = LiveTransportProtocol.CONNECTING,
+    val hasFirstFrame: Boolean = false,
+    val decoderName: String = "",
+    val videoWidth: Int = 0,
+    val videoHeight: Int = 0,
+    val firstFrameMs: Long = 0L,
+    val renderedFrames: Long = 0L,
+    val droppedFrames: Long = 0L,
+    val measuredFps: Float = 0f,
+    val elapsedMs: Long = 0L,
+    val failureClass: StreamFailureClass = StreamFailureClass.NONE,
+    val retryCount: Int = 0,
+    val retryDelayMs: Long = 0L,
+    val errorDetail: String? = null
+) {
+    val isLive: Boolean
+        get() = hasFirstFrame && (
+            protocol == LiveTransportProtocol.RTSP ||
+                protocol == LiveTransportProtocol.RTSP_SW ||
+                protocol == LiveTransportProtocol.HLS ||
+                protocol == LiveTransportProtocol.MP4
+            )
 }
 
 data class Camera(
@@ -44,14 +83,46 @@ data class Camera(
     val resolution: String = "1920×1080",
     val fps: Int = 25
 ) {
-    fun resolveStreamUuid(quality: StreamQuality): String? {
-        if (!isLiveStream) return null
-        return when (quality) {
-            StreamQuality.MAIN -> mainStreamId ?: subStreamId ?: mobStreamId
-            StreamQuality.SUB -> subStreamId ?: mainStreamId ?: mobStreamId
-            StreamQuality.MOB -> mobStreamId ?: subStreamId ?: mainStreamId
+    val hasLightweightProfile: Boolean
+        get() = mobStreamId != null || subStreamId != null
+
+    /**
+     * Resolves UUID and effective profile:
+     * - Solo / explicit MAIN: Main -> Sub -> Mobile
+     * - Grid lightweight (SUB/MOB): Mobile -> Sub -> Main (when preferMobileFirst=true) or Sub -> Main
+     */
+    fun resolveStreamProfile(
+        requested: StreamQuality,
+        isSolo: Boolean = false
+    ): Pair<String?, StreamQuality> {
+        if (!isLiveStream) return null to requested
+        if (isSolo || requested == StreamQuality.MAIN) {
+            return when {
+                mainStreamId != null -> mainStreamId to StreamQuality.MAIN
+                subStreamId != null -> subStreamId to StreamQuality.SUB
+                mobStreamId != null -> mobStreamId to StreamQuality.MOB
+                else -> null to StreamQuality.MAIN
+            }
+        }
+        return when (requested) {
+            StreamQuality.MOB -> when {
+                mobStreamId != null -> mobStreamId to StreamQuality.MOB
+                subStreamId != null -> subStreamId to StreamQuality.SUB
+                mainStreamId != null -> mainStreamId to StreamQuality.MAIN
+                else -> null to StreamQuality.MOB
+            }
+            StreamQuality.SUB -> when {
+                mobStreamId != null -> mobStreamId to StreamQuality.MOB
+                subStreamId != null -> subStreamId to StreamQuality.SUB
+                mainStreamId != null -> mainStreamId to StreamQuality.MAIN
+                else -> null to StreamQuality.SUB
+            }
+            StreamQuality.MAIN -> mainStreamId to StreamQuality.MAIN
         }
     }
+
+    fun resolveStreamUuid(quality: StreamQuality, isSolo: Boolean = false): String? =
+        resolveStreamProfile(quality, isSolo).first
 }
 
 data class FormationCell(

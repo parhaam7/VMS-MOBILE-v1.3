@@ -8,14 +8,12 @@ object ZagrosGateway {
     const val RTSP_BASE = "rtsp://zagros.prod.didenegar.local:8554"
 
     /**
-     * Tier 1 (Primary): Native RTSP over TCP with H.264 video-only query parameter.
-     * Strips incompatible L16/8000 PCM and PCMA/16000 audio tracks that crash ExoPlayer.
-     * Only requests AAC audio when explicitly unmuted on an AAC-capable camera.
+     * Tier 1 (Primary): Bare Native RTSP over TCP URL WITHOUT query parameters.
+     * Per VMS Android Debug Handoff (Section 3): Media3 1.4.1 appends /trackID=0 before any query
+     * string, causing go2rtc to reject SETUP with 400 Bad Request when ?video=h264 is present.
+     * Audio suppression is instead enforced inside ExoPlayer via TrackSelectionParameters.
      */
-    fun rtspUrl(streamUuid: String, includeAacAudio: Boolean = false): String {
-        val query = if (includeAacAudio) "video=h264&audio=aac" else "video=h264"
-        return "$RTSP_BASE/$streamUuid?$query"
-    }
+    fun rtspUrl(streamUuid: String): String = "$RTSP_BASE/$streamUuid"
 
     /**
      * Tier 2 (Fallback 1): fMP4 HLS over HTTPS.

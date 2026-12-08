@@ -1,5 +1,5 @@
 <resources>
-    <string name="app_name">VMS Mobile</string>
+    <string name="app_name">Dide Negar VMS</string>
     <string name="login_welcome">Welcome Back!</string>
     <string name="login_subtitle">Enterprise Video Management System</string>
     <string name="login_cta">Login to account</string>

@@ -22,6 +22,6 @@ dependencyResolutionManagement {
   }
 }
 
-rootProject.name = "VMS Mobile"
+rootProject.name = "Dide Negar VMS"
 
 include(":app")

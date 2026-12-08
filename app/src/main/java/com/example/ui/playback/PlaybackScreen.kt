@@ -109,7 +109,7 @@ fun PlaybackScreen(
     onSetSpeed: (Float) -> Unit,
     onToggleMotionOverlay: () -> Unit,
     onExportClip: () -> Unit,
-    onChromeVisibilityChanged: (Boolean) -> Unit
+    onGlobalNavVisibleChanged: (Boolean) -> Unit
 ) {
     var sourcesSheetOpen by remember { mutableStateOf(false) }
     var setTimeDialogOpen by remember { mutableStateOf(false) }
@@ -120,9 +120,10 @@ fun PlaybackScreen(
 
     val anyModal = sourcesSheetOpen || setTimeDialogOpen || overflowOpen || speedMenuOpen
     val isActivePlayback = state.tiles.isNotEmpty() && state.range != null
+    val isSoloMode = state.soloTileUid != null
 
-    LaunchedEffect(chromeVisible, anyModal, isActivePlayback) {
-        onChromeVisibilityChanged(!isActivePlayback || chromeVisible || anyModal)
+    LaunchedEffect(chromeVisible, anyModal, isActivePlayback, isSoloMode) {
+        onGlobalNavVisibleChanged(!anyModal && !isSoloMode && (!isActivePlayback || chromeVisible))
     }
 
     LaunchedEffect(interactionNonce, anyModal, isActivePlayback, state.clock.playing) {
@@ -213,22 +214,18 @@ fun PlaybackScreen(
                 else ceil(sqrt(visibleTiles.size.toDouble())).toInt()
             }
             val rows = ceil(visibleTiles.size.toDouble() / cols).toInt().coerceAtLeast(1)
-            val gap = if (isLandscape) 4.dp else 6.dp
-            val corner = if (isLandscape) 10.dp else 18.dp
+            val gap = 2.dp
+            val corner = 0.dp
 
             BoxWithConstraints(
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(
-                        start = if (isLandscape) 4.dp else 8.dp,
-                        end = if (isLandscape) 4.dp else 8.dp,
-                        top = if (isLandscape) 4.dp else 6.dp,
-                        bottom = if (isLandscape) 4.dp else 6.dp
+                        start = 2.dp,
+                        end = 2.dp,
+                        top = if (isLandscape) 2.dp else 56.dp,
+                        bottom = if (isLandscape) 2.dp else if (isActivePlayback) 144.dp else 130.dp
                     )
-                    .let { m ->
-                        if (isLandscape) m
-                        else m.statusBarsPadding().padding(top = 56.dp, bottom = if (isActivePlayback) 146.dp else 132.dp)
-                    }
             ) {
                 val cellW = (maxWidth - gap * (cols - 1)) / cols
                 val cellH = (maxHeight - gap * (rows - 1)) / rows
@@ -267,8 +264,7 @@ fun PlaybackScreen(
             modifier = Modifier
                 .align(Alignment.TopCenter)
                 .fillMaxWidth()
-                .statusBarsPadding()
-                .padding(horizontal = 10.dp, vertical = 8.dp)
+                .padding(horizontal = 8.dp, vertical = 6.dp)
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
